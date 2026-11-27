@@ -168,7 +168,7 @@ curl -s -X POST http://127.0.0.1:8080/api/admin/install \
 | 启动即失败，日志提示 JWT 密钥不足 | `JWT_SECRET` 少于 32 字节，按第 2 节重新生成 |
 | 启动即失败，提示占位符无法解析 | `DB_USERNAME`/`DB_PASSWORD`/`API_TOKEN`/`JWT_SECRET` 未设置 |
 | 管理端一直跳回登录页 | 令牌过期或被吊销（401）。前端会自动跳转；重新登录即可 |
-| 请求返回 403 | 权限/业务拒绝（如 AppKey 无效、`ban_machine` 未携带 app_key）；与 401 语义不同 |
+| 请求返回 403 | 权限/业务拒绝（如 AppKey 无效、`ban_machine` 未携带 app_key/card_code 或设备与卡不匹配）；与 401 语义不同 |
 | 登录返回 429 | 触发登录限流或账号锁定，等待窗口/锁定期结束 |
 | 生卡报「无效的卡密类型」 | 卡型必须是 hour/day/week/month/season/year，或改用自定义时长 |
 | 调用不存在的接口返回 404 | 正常。**传输层错误（404/405/415/413）返回真实 HTTP 状态码**；业务错误仍为 HTTP 200 + body 内 `code` 字段（管理端前端读该字段） |
@@ -180,4 +180,4 @@ curl -s -X POST http://127.0.0.1:8080/api/admin/install \
 2. 按第 4 节部署 Java 版并完成安装。
 3. 在「全局配置 → 系统迁移」中导入 JSON；导入后核对应用、卡密数量与到期时间。
 4. 客户端对接：加密响应格式为 `base64(iv ‖ tag ‖ ciphertext)`，与旧 PHP 客户端一致；
-   但 `ban_machine` 现在需要携带 `app_key`、`card_code`，且设备必须与该卡当前绑定一致；该动作只拉黑设备，不会自动封禁 IP（见 [upgrade-notes.md](upgrade-notes.md) 第 1 节）。
+   但 `ban_machine` 现在需要携带 `app_key`、`card_code`，且设备必须与该卡当前绑定一致；该动作只拉黑设备，仅对当前应用生效，且不会自动封禁 IP（见 [upgrade-notes.md](upgrade-notes.md) 第 1 节）。

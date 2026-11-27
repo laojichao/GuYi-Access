@@ -277,6 +277,8 @@ class EndToEndApiTest {
             if ("device".equals(row.path("type").asText())
                     && "device-abc".equals(row.path("value").asText())) {
                 deviceBanned = true;
+                assertEquals(appId.intValue(), row.path("appId").asInt(),
+                        "ban_machine must scope the row to its application: " + row);
             }
             if ("ip".equals(row.path("type").asText())) {
                 ipBanned = true;
@@ -414,14 +416,55 @@ class EndToEndApiTest {
     }
 
     /**
+     * A device ban in app A must not block the same device in app B.
+     */
+    @Test
+    @Order(40)
+    void deviceBlacklistIsScopedToItsApplication() throws Exception {
+        JsonNode created = post("/api/admin/apps",
+                "{\"app_name\":\"Isolation App\",\"app_version\":\"1.0\",\"app_notes\":\"\"}",
+                authHeaders());
+        String otherKey = created.path("data").path("app_key").asText();
+        assertFalse(otherKey.isEmpty(), created.toString());
+
+        int otherAppId = -1;
+        for (JsonNode app : get("/api/admin/apps", authHeaders()).path("data")) {
+            if ("Isolation App".equals(app.path("app_name").asText())) {
+                otherAppId = app.path("id").asInt();
+                break;
+            }
+        }
+        assertTrue(otherAppId > 0, "Isolation App must exist");
+
+        String otherCard = post("/api/admin/cards/generate",
+                "{\"app_id\":" + otherAppId + ",\"type\":\"day\",\"num\":1,\"pre\":\"ISO\"}",
+                authHeaders()).path("data").path("cards").get(0).asText();
+        JsonNode response = post("/api/verify",
+                "{\"app_key\":\"" + otherKey + "\",\"card_code\":\"" + otherCard
+                        + "\",\"device_hash\":\"device-abc\"}", jsonHeaders());
+
+        String encrypted = response.path("encrypted_data").asText();
+        assertFalse(encrypted.isEmpty(),
+                "app A's device ban leaked into app B (or activation failed): " + response);
+        JsonNode payload = mapper.readTree(AesUtil.decrypt(encrypted, otherKey));
+        assertEquals(200, payload.path("code").asInt(), payload.toString());
+    }
+
+    /**
      * Unbinding must require both a valid app_key and the device currently bound to the card;
      * the card code alone used to be enough to repeatedly deduct 12 hours.
      */
     @Test
     @Order(41)
     void unbindRequiresAppKeyAndBoundDevice() throws Exception {
-        int currentAppId = get("/api/admin/apps", authHeaders())
-                .path("data").get(0).path("id").asInt();
+        int currentAppId = -1;
+        for (JsonNode app : get("/api/admin/apps", authHeaders()).path("data")) {
+            if ("E2E App".equals(app.path("app_name").asText())) {
+                currentAppId = app.path("id").asInt();
+                break;
+            }
+        }
+        assertTrue(currentAppId > 0, "E2E App must exist");
         String code = post("/api/admin/cards/generate",
                 "{\"app_id\":" + currentAppId + ",\"type\":\"day\",\"num\":1,\"pre\":\"UBD\"}",
                 authHeaders()).path("data").path("cards").get(0).asText();

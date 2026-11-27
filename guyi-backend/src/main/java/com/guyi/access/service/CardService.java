@@ -60,17 +60,6 @@ public class CardService {
         // Expired device sessions are now deactivated by MaintenanceService on a schedule instead of
         // randomly inside this hot path (which also wrote during otherwise read-only verifications).
 
-        // Check blacklist
-        Optional<Blacklist> blByIp = blacklistRepository.findByTypeAndValue("ip", clientIp);
-        Optional<Blacklist> blByDevice = blacklistRepository.findByTypeAndValue("device", deviceHash);
-        if (blByIp.isPresent() || blByDevice.isPresent()) {
-            String reason = blByIp.map(Blacklist::getReason)
-                    .or(() -> blByDevice.map(Blacklist::getReason))
-                    .orElse("触发系统安全规则");
-            if (reason.isEmpty()) reason = "触发系统安全规则";
-            return Map.of("success", false, "message", "访问受限：设备或IP已被云端封禁 (" + reason + ")");
-        }
-
         if (app == null) {
             return Map.of("success", false, "message", "鉴权失败：未提供AppKey");
         }
@@ -80,6 +69,18 @@ public class CardService {
 
         Integer appId = app.getId();
         String appName = app.getAppName();
+
+        // A row applies when it is global (appId 0, or legacy NULL) or scoped to this app.
+        List<Blacklist> blByIp = blacklistRepository.findGlobalOrApp("ip", clientIp, appId);
+        List<Blacklist> blByDevice = blacklistRepository.findGlobalOrApp("device", deviceHash, appId);
+        if (!blByIp.isEmpty() || !blByDevice.isEmpty()) {
+            String reason = blByIp.stream().map(Blacklist::getReason)
+                    .filter(r -> r != null && !r.isEmpty()).findFirst()
+                    .orElseGet(() -> blByDevice.stream().map(Blacklist::getReason)
+                            .filter(r -> r != null && !r.isEmpty()).findFirst()
+                            .orElse("触发系统安全规则"));
+            return Map.of("success", false, "message", "访问受限：设备或IP已被云端封禁 (" + reason + ")");
+        }
 
         // Check if device already has active session
         Optional<ActiveDevice> activeDevice = activeDeviceRepository

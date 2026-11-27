@@ -41,8 +41,8 @@ async function removeBlacklist(id) {
 <template>
   <div>
     <div class="rise" style="margin-bottom:24px">
-      <h2 class="pg-title">全局云黑</h2>
-      <p class="pg-sub">跨应用拦截恶意设备与IP</p>
+      <h2 class="pg-title">云端黑名单</h2>
+      <p class="pg-sub">全局拦截，或按应用隔离设备封禁</p>
     </div>
 
     <!-- Add Form -->
@@ -55,6 +55,7 @@ async function removeBlacklist(id) {
         <div style="flex:2;min-width:150px"><label class="lbl">备注 (选填)</label><input v-model="form.reason" class="field" placeholder="如: 抓包破解" /></div>
         <button type="submit" class="btn btn-sys-red" style="padding:10px 20px"><i class="ph-bold ph-prohibit"></i> 全局拉黑</button>
       </form>
+      <div style="font-size:10px;color:var(--text-4);margin-top:8px">手动添加为全局封禁；客户端自封禁只影响对应应用，不会自动封 IP。</div>
     </div>
 
     <!-- List -->
@@ -63,6 +64,7 @@ async function removeBlacklist(id) {
         <table style="width:100%;font-size:13px;border-collapse:collapse">
           <thead><tr style="border-bottom:0.5px solid var(--liquid-border)">
             <th style="padding:14px;text-align:left;font-size:9px;font-weight:800;color:var(--text-4);text-transform:uppercase">类型</th>
+            <th style="padding:14px;text-align:left;font-size:9px;font-weight:800;color:var(--text-4);text-transform:uppercase">范围</th>
             <th style="padding:14px;text-align:left;font-size:9px;font-weight:800;color:var(--text-4);text-transform:uppercase">封禁目标</th>
             <th style="padding:14px;text-align:left;font-size:9px;font-weight:800;color:var(--text-4);text-transform:uppercase">原因</th>
             <th style="padding:14px;text-align:left;font-size:9px;font-weight:800;color:var(--text-4);text-transform:uppercase">时间</th>
@@ -71,12 +73,13 @@ async function removeBlacklist(id) {
           <tbody>
             <tr v-for="bl in blacklist" :key="bl.id" style="border-bottom:0.5px solid rgba(255,255,255,0.02)">
               <td style="padding:14px"><span :class="bl.type === 'ip' ? 'pill pill-admin' : 'pill pill-big'" style="font-size:9px">{{ bl.type === 'ip' ? 'IP 封禁' : '设备封禁' }}</span></td>
+              <td style="padding:14px"><span :class="bl.appId ? 'pill pill-big' : 'pill pill-admin'" style="font-size:9px">{{ bl.appId ? '应用 #' + bl.appId : '全局' }}</span></td>
               <td style="padding:14px"><span class="pill pill-banned" style="font-size:10px;font-family:'JetBrains Mono',monospace">{{ bl.value }}</span></td>
               <td style="padding:14px;font-size:10px;color:var(--text-2)">{{ bl.reason || '无备注' }}</td>
               <td style="padding:14px;font-size:9.5px;font-family:'JetBrains Mono',monospace;color:var(--text-4)">{{ bl.createTime ? new Date(bl.createTime).toLocaleString() : '-' }}</td>
               <td style="padding:14px;text-align:right"><button class="btn btn-sys-green" style="font-size:10px;padding:4px 8px" @click="removeBlacklist(bl.id)"><i class="ph-bold ph-trash"></i> 解除</button></td>
             </tr>
-            <tr v-if="!blacklist.length"><td colspan="5" style="text-align:center;color:var(--text-4);font-size:11px;padding:40px">当前无任何云黑记录</td></tr>
+            <tr v-if="!blacklist.length"><td colspan="6" style="text-align:center;color:var(--text-4);font-size:11px;padding:40px">当前无任何云黑记录</td></tr>
           </tbody>
         </table>
       </div>

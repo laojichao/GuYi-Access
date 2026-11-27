@@ -202,6 +202,8 @@ public class SystemService {
             for (Map<String, Object> row : bls) {
                 Blacklist bl = new Blacklist();
                 bl.setId(toInt(getField(row, "id")));
+                int oldBlAppId = toInt(getField(row, "appId", "app_id"));
+                bl.setAppId(appIdMap.getOrDefault(oldBlAppId, oldBlAppId));
                 bl.setType(toStr(getField(row, "type")));
                 bl.setValue(toStr(getField(row, "value")));
                 bl.setReason(toStr(getField(row, "reason")));

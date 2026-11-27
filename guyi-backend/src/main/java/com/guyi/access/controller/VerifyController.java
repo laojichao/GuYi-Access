@@ -112,8 +112,8 @@ public class VerifyController {
                 }
                 // Only the device. Automatically banning clientIp used to take out every user behind
                 // the same NAT; an administrator can still add an IP ban manually.
-                blacklistService.addDeviceBlacklist(device, "触发客户端安全防御策略");
-                return ok(ApiResponse.success("设备已被系统成功拉黑（IP 未自动封禁）"));
+                blacklistService.addDeviceBlacklist(device, banApp.getId(), "触发客户端安全防御策略");
+                return ok(ApiResponse.success("设备已被系统成功拉黑（仅本应用，IP 未自动封禁）"));
             }
 
             // Unbind action. Knowing the card code alone must not be enough: otherwise anyone who
