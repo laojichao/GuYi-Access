@@ -3,10 +3,11 @@ import { ref, onMounted } from 'vue'
 import { adminApi } from '../api/admin'
 
 const blacklist = ref([])
-const form = ref({ type: 'device', value: '', reason: '' })
+const apps = ref([])
+const form = ref({ type: 'device', value: '', reason: '', appId: 0 })
 const loading = ref(true)
 
-onMounted(loadBlacklist)
+onMounted(() => { loadBlacklist(); loadApps() })
 
 async function loadBlacklist() {
   loading.value = true
@@ -17,11 +18,26 @@ async function loadBlacklist() {
   finally { loading.value = false }
 }
 
+async function loadApps() {
+  try {
+    const res = await adminApi.getApps()
+    if (res.data.code === 200) apps.value = res.data.data
+  } catch (e) {}
+}
+
+function appName(id) {
+  const app = apps.value.find(a => Number(a.id) === Number(id))
+  return app ? app.app_name : '应用 #' + id
+}
+
 async function addBlacklist() {
   if (!form.value.value.trim()) { alert('封禁目标不能为空'); return }
   try {
-    const res = await adminApi.addBlacklist(form.value)
-    if (res.data.code === 200) { form.value = { type: 'device', value: '', reason: '' }; loadBlacklist() }
+    // The backend parameter is snake_case; sending the form object as-is silently lost the scope.
+    const payload = { ...form.value, app_id: form.value.appId }
+    delete payload.appId
+    const res = await adminApi.addBlacklist(payload)
+    if (res.data.code === 200) { form.value = { type: 'device', value: '', reason: '', appId: 0 }; loadBlacklist() }
     else alert(res.data.msg)
   } catch (e) { alert('添加失败') }
 }
@@ -51,11 +67,17 @@ async function removeBlacklist(id) {
         <div style="flex:1;min-width:120px"><label class="lbl">封禁类型</label>
           <select v-model="form.type" class="field-s" style="padding:10px"><option value="device">设备特征码</option><option value="ip">IP 地址</option></select>
         </div>
+        <div style="flex:1;min-width:140px"><label class="lbl">生效范围</label>
+          <select v-model.number="form.appId" class="field-s" style="padding:10px">
+            <option :value="0">全局（所有应用）</option>
+            <option v-for="app in apps" :key="app.id" :value="app.id">{{ app.app_name }}</option>
+          </select>
+        </div>
         <div style="flex:2;min-width:150px"><label class="lbl">封禁目标</label><input v-model="form.value" class="field" required placeholder="设备Hash或IP" /></div>
         <div style="flex:2;min-width:150px"><label class="lbl">备注 (选填)</label><input v-model="form.reason" class="field" placeholder="如: 抓包破解" /></div>
-        <button type="submit" class="btn btn-sys-red" style="padding:10px 20px"><i class="ph-bold ph-prohibit"></i> 全局拉黑</button>
+        <button type="submit" class="btn btn-sys-red" style="padding:10px 20px"><i class="ph-bold ph-prohibit"></i> {{ form.appId ? '按应用拉黑' : '全局拉黑' }}</button>
       </form>
-      <div style="font-size:10px;color:var(--text-4);margin-top:8px">手动添加为全局封禁；客户端自封禁只影响对应应用，不会自动封 IP。</div>
+      <div style="font-size:10px;color:var(--text-4);margin-top:8px">手动添加可选择全局或单个应用；客户端自封禁只影响对应应用，不会自动封 IP。</div>
     </div>
 
     <!-- List -->
@@ -73,7 +95,7 @@ async function removeBlacklist(id) {
           <tbody>
             <tr v-for="bl in blacklist" :key="bl.id" style="border-bottom:0.5px solid rgba(255,255,255,0.02)">
               <td style="padding:14px"><span :class="bl.type === 'ip' ? 'pill pill-admin' : 'pill pill-big'" style="font-size:9px">{{ bl.type === 'ip' ? 'IP 封禁' : '设备封禁' }}</span></td>
-              <td style="padding:14px"><span :class="bl.appId ? 'pill pill-big' : 'pill pill-admin'" style="font-size:9px">{{ bl.appId ? '应用 #' + bl.appId : '全局' }}</span></td>
+              <td style="padding:14px"><span :class="bl.appId ? 'pill pill-big' : 'pill pill-admin'" style="font-size:9px">{{ bl.appId ? appName(bl.appId) : '全局' }}</span></td>
               <td style="padding:14px"><span class="pill pill-banned" style="font-size:10px;font-family:'JetBrains Mono',monospace">{{ bl.value }}</span></td>
               <td style="padding:14px;font-size:10px;color:var(--text-2)">{{ bl.reason || '无备注' }}</td>
               <td style="padding:14px;font-size:9.5px;font-family:'JetBrains Mono',monospace;color:var(--text-4)">{{ bl.createTime ? new Date(bl.createTime).toLocaleString() : '-' }}</td>

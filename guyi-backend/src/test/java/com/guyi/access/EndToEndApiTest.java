@@ -286,6 +286,23 @@ class EndToEndApiTest {
         }
         assertTrue(deviceBanned, "the bound device must be blacklisted: " + blacklist);
         assertFalse(ipBanned, "client ban_machine must not blacklist the caller IP: " + blacklist);
+
+        // Admin manual add can target one application; app_id=0 remains global.
+        JsonNode adminScoped = post("/api/admin/blacklist",
+                "{\"type\":\"device\",\"value\":\"admin-scoped-device\",\"reason\":\"manual\","
+                        + "\"app_id\":" + appId + "}", authHeaders());
+        assertEquals(200, adminScoped.path("code").asInt(), adminScoped.toString());
+
+        JsonNode afterManual = get("/api/admin/blacklist", authHeaders());
+        boolean scopedRow = false;
+        for (JsonNode row : afterManual.path("data")) {
+            if ("admin-scoped-device".equals(row.path("value").asText())) {
+                scopedRow = true;
+                assertEquals(appId.intValue(), row.path("appId").asInt(),
+                        "admin manual blacklist must keep the selected app id: " + row);
+            }
+        }
+        assertTrue(scopedRow, "admin manual app-scoped blacklist row missing: " + afterManual);
     }
 
     @Test

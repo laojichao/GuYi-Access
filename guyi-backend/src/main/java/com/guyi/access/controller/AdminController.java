@@ -461,13 +461,31 @@ public class AdminController {
     }
 
     @PostMapping("/blacklist")
-    public ResponseEntity<?> addBlacklist(@RequestBody Map<String, String> body) {
+    public ResponseEntity<?> addBlacklist(@RequestBody Map<String, Object> body) {
+        Integer appId = 0;
+        Object rawAppId = body.get("app_id");
+        if (rawAppId != null && !rawAppId.toString().trim().isEmpty()) {
+            appId = toIntOrNull(rawAppId);
+            if (appId == null || appId < 0) {
+                return ResponseEntity.ok(ApiResponse.error(400, "应用范围无效"));
+            }
+        }
+        final Integer scope = appId;
+        if (scope > 0 && applicationService.getAllApps().stream()
+                .noneMatch(app -> scope.equals(app.get("id")))) {
+            return ResponseEntity.ok(ApiResponse.error(400, "指定的应用不存在"));
+        }
+        String reason = body.get("reason") == null ? "" : body.get("reason").toString();
         boolean added = blacklistService.addBlacklist(
-                body.get("type"),
-                body.get("value"),
-                body.getOrDefault("reason", ""));
-        // Report honestly: a duplicate value used to answer "added" while writing nothing.
-        return ResponseEntity.ok(ApiResponse.success(added ? "云黑记录已添加" : "该值已在黑名单中，未重复添加"));
+                toStr(body.get("type")),
+                toStr(body.get("value")),
+                reason,
+                scope);
+        // Report honestly: a duplicate scope used to answer "added" while writing nothing.
+        String msg = added
+                ? (scope > 0 ? "应用级云黑记录已添加" : "全局云黑记录已添加")
+                : "该范围已存在该黑名单记录";
+        return ResponseEntity.ok(ApiResponse.success(msg));
     }
 
     @DeleteMapping("/blacklist/{id}")
