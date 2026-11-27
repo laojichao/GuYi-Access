@@ -12,9 +12,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class AuthService {
@@ -31,15 +32,26 @@ public class AuthService {
     @Value("${app.login.lock-minutes:15}")
     private long lockMinutes;
 
+    /** Hard cap so a flood of distinct usernames/IPs cannot grow the failure table without bound. */
+    private static final int MAX_TRACKED_ATTEMPTS = 10_000;
+
     /**
      * Failed-login counters keyed by "username|clientIp". The IP is part of the key on purpose: with
      * a single administrator account, a username-only lockout would let anyone lock the operator out
      * of the system by submitting wrong passwords.
      *
-     * <p>Entries are removed on success and whenever a lock expires, so the map cannot grow without
-     * bound from repeated failures against arbitrary usernames/IPs.
+     * <p>The map is an access-ordered LRU with a hard cap: entries with pending (below-threshold)
+     * failures never expire on their own, so without this cap an attacker could create one entry per
+     * arbitrary username/IP pair. Eviction only happens under such a flood; rate limiting still
+     * applies before this code runs.
      */
-    private final Map<String, LoginAttempt> attempts = new ConcurrentHashMap<>();
+    private final Map<String, LoginAttempt> attempts = Collections.synchronizedMap(
+            new LinkedHashMap<>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, LoginAttempt> eldest) {
+                    return size() > MAX_TRACKED_ATTEMPTS;
+                }
+            });
 
     public AuthService(AdminRepository adminRepository, JwtUtil jwtUtil, PasswordEncoder passwordEncoder) {
         this.adminRepository = adminRepository;

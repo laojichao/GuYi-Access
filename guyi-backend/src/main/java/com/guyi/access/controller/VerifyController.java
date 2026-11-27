@@ -12,6 +12,7 @@ import com.guyi.access.service.SystemService;
 import com.guyi.access.util.AesUtil;
 import com.guyi.access.util.ClientIpUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -44,6 +45,24 @@ public class VerifyController {
         this.blacklistService = blacklistService;
         this.systemService = systemService;
         this.objectMapper = objectMapper;
+    }
+
+    /**
+     * An empty API_TOKEN used to be accepted when the caller sent {@code "api_token":""}:
+     * MessageDigest.isEqual(empty, empty) is true. Fail at startup instead of silently exposing
+     * generate/ban/unban/del_card/kick.
+     */
+    @PostConstruct
+    void validateApiToken() {
+        if (adminApiToken == null || adminApiToken.isBlank()) {
+            throw new IllegalStateException("app.api-token (API_TOKEN) 不能为空，否则管理动作将无法安全鉴权");
+        }
+        if (adminApiToken.length() < 16) {
+            throw new IllegalStateException("app.api-token (API_TOKEN) 至少需要 16 个字符");
+        }
+        if (adminApiToken.toLowerCase(java.util.Locale.ROOT).startsWith("change-me")) {
+            throw new IllegalStateException("app.api-token (API_TOKEN) 仍是示例值，请重新生成");
+        }
     }
 
     @PostMapping("/verify")
@@ -89,23 +108,37 @@ public class VerifyController {
                     return ok(ApiResponse.error(403, "无权拉黑：缺少有效的 AppKey"));
                 }
                 if (!cardService.isDeviceOwnedByApp(device, banApp.getId(), request.getEffectiveCardCode())) {
-                    return ok(ApiResponse.error(403, "无权拉黑该设备：请先完成一次有效验证"));
+                    return ok(ApiResponse.error(403, "无权拉黑该设备：请提供与该设备绑定的卡密(card_code)"));
                 }
-                blacklistService.addDeviceAndIpBlacklist(device, clientIp, "触发客户端安全防御策略");
-                return ok(ApiResponse.success("设备与所在IP已被系统成功拉黑"));
+                // Only the device. Automatically banning clientIp used to take out every user behind
+                // the same NAT; an administrator can still add an IP ban manually.
+                blacklistService.addDeviceBlacklist(device, "触发客户端安全防御策略");
+                return ok(ApiResponse.success("设备已被系统成功拉黑（IP 未自动封禁）"));
             }
 
-            // Unbind action
+            // Unbind action. Knowing the card code alone must not be enough: otherwise anyone who
+            // sees a leaked/shared code can repeatedly unbind it and drain 12 hours per call.
             if ("unbind".equals(action)) {
                 String cardCode = request.getEffectiveCardCode();
                 if (cardCode == null || cardCode.isEmpty()) {
                     return ok(ApiResponse.error(400, "解绑失败：必须提供卡密(card_code)"));
                 }
-                boolean result = cardService.unbindCardByApi(cardCode);
+                String appKey = request.getAppKey();
+                Application unbindApp = (appKey == null || appKey.isEmpty())
+                        ? null : applicationService.getAppByKey(appKey);
+                if (unbindApp == null || unbindApp.getStatus() == 0) {
+                    return ok(ApiResponse.error(403, "无权解绑：缺少有效的 AppKey"));
+                }
+                String device = request.getEffectiveDevice();
+                if (device == null || device.isEmpty()) {
+                    return ok(ApiResponse.error(400, "解绑失败：必须提供设备特征码(device_hash)"));
+                }
+                boolean result = cardService.unbindCardByApi(cardCode, unbindApp.getId(), device);
                 if (result) {
                     return ok(ApiResponse.success("解绑成功，作为代价已扣除 12 小时使用寿命"));
                 } else {
-                    return ok(ApiResponse.error(400, "解绑失败：卡密错误、不存在或尚未激活"));
+                    return ok(ApiResponse.error(400,
+                            "解绑失败：卡密错误、不属于该应用、尚未激活、已过期或设备不匹配"));
                 }
             }
 
@@ -282,7 +315,7 @@ public class VerifyController {
                 String encrypted = AesUtil.encrypt(json, appKey);
                 return ResponseEntity.ok(Map.of("encrypted_data", encrypted));
             } catch (Exception e) {
-                log.warn("AES encryption failed for appKey={}..., falling back to plaintext", appKey.substring(0, 8), e);
+                log.warn("AES encryption failed; falling back to plaintext", e);
             }
         }
         return ResponseEntity.ok(ApiResponse.success(msg, data));

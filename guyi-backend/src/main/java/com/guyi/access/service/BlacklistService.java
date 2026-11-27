@@ -54,13 +54,14 @@ public class BlacklistService {
         blacklistRepository.deleteById(id);
     }
 
+    /**
+     * Client-triggered defense only blacklists the device. IP blacklisting stays an admin action:
+     * automatically banning the caller's IP also bans everyone behind the same NAT/CGNAT.
+     */
     @Transactional
-    public void addDeviceAndIpBlacklist(String deviceHash, String ip, String reason) {
+    public void addDeviceBlacklist(String deviceHash, String reason) {
         if (deviceHash != null && !deviceHash.trim().isEmpty()) {
             addBlacklist("device", deviceHash, reason);
-        }
-        if (ip != null && !ip.trim().isEmpty()) {
-            addBlacklist("ip", ip, reason);
         }
     }
 }

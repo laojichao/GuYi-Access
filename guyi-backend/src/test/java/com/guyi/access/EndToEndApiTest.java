@@ -44,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.jwt.secret=0123456789abcdef0123456789abcdef",
-        "app.api-token=test-api-token",
+        "app.api-token=test-api-token-0123456789",
         "app.rate-limit.login-max-requests=100",
         "app.rate-limit.max-requests=1000",
         "app.login.max-failed-attempts=5",
@@ -149,7 +149,7 @@ class EndToEndApiTest {
     @Order(2)
     void installCreatesAdministrator() throws Exception {
         JsonNode body = post("/api/admin/install",
-                "{\"admin_password\":\"secret123\"}", jsonHeaders());
+                "{\"admin_password\":\"secret123456\"}", jsonHeaders());
 
         assertEquals(200, body.path("code").asInt(), body.toString());
         token = body.path("data").path("token").asText();
@@ -262,6 +262,28 @@ class EndToEndApiTest {
                 new HttpEntity<>("{\"action\":\"ban_machine\",\"app_key\":\"" + appKey
                         + "\",\"device_hash\":\"some-other-device\"}", jsonHeaders()), String.class);
         assertEquals(403, mapper.readTree(foreign.getBody()).path("code").asInt(), foreign.getBody());
+
+        // A card bound to the device proves ownership. The action must succeed for the device but
+        // must not write a global IP blacklist row (that would hit everyone behind the same NAT).
+        JsonNode banned = post("/api/verify",
+                "{\"action\":\"ban_machine\",\"app_key\":\"" + appKey + "\",\"card_code\":\"" + cardCode
+                        + "\",\"device_hash\":\"device-abc\"}", jsonHeaders());
+        assertEquals(200, banned.path("code").asInt(), banned.toString());
+
+        JsonNode blacklist = get("/api/admin/blacklist", authHeaders());
+        boolean deviceBanned = false;
+        boolean ipBanned = false;
+        for (JsonNode row : blacklist.path("data")) {
+            if ("device".equals(row.path("type").asText())
+                    && "device-abc".equals(row.path("value").asText())) {
+                deviceBanned = true;
+            }
+            if ("ip".equals(row.path("type").asText())) {
+                ipBanned = true;
+            }
+        }
+        assertTrue(deviceBanned, "the bound device must be blacklisted: " + blacklist);
+        assertFalse(ipBanned, "client ban_machine must not blacklist the caller IP: " + blacklist);
     }
 
     @Test
@@ -277,7 +299,7 @@ class EndToEndApiTest {
 
         // Even the correct password is refused while the lock is active
         ResponseEntity<String> locked = rest.exchange(baseUrl + "/api/auth/login", HttpMethod.POST,
-                new HttpEntity<>("{\"username\":\"GuYi\",\"password\":\"secret123\"}", jsonHeaders()),
+                new HttpEntity<>("{\"username\":\"GuYi\",\"password\":\"secret123456\"}", jsonHeaders()),
                 String.class);
         JsonNode lockedBody = mapper.readTree(locked.getBody());
         assertEquals(429, lockedBody.path("code").asInt(), locked.getBody());
@@ -346,7 +368,7 @@ class EndToEndApiTest {
 
         JsonNode withToken = post("/api/verify",
                 "{\"action\":\"generate\",\"app_id\":" + appId + ",\"type\":\"day\",\"num\":1,"
-                        + "\"api_token\":\"test-api-token\"}", jsonHeaders());
+                        + "\"api_token\":\"test-api-token-0123456789\"}", jsonHeaders());
         assertEquals(200, withToken.path("code").asInt(), withToken.toString());
     }
 
@@ -389,6 +411,43 @@ class EndToEndApiTest {
                 "an unmapped API path must 404, not 401: body=" + response.getBody());
         JsonNode body = mapper.readTree(response.getBody());
         assertEquals(404, body.path("code").asInt(), response.getBody());
+    }
+
+    /**
+     * Unbinding must require both a valid app_key and the device currently bound to the card;
+     * the card code alone used to be enough to repeatedly deduct 12 hours.
+     */
+    @Test
+    @Order(41)
+    void unbindRequiresAppKeyAndBoundDevice() throws Exception {
+        int currentAppId = get("/api/admin/apps", authHeaders())
+                .path("data").get(0).path("id").asInt();
+        String code = post("/api/admin/cards/generate",
+                "{\"app_id\":" + currentAppId + ",\"type\":\"day\",\"num\":1,\"pre\":\"UBD\"}",
+                authHeaders()).path("data").path("cards").get(0).asText();
+
+        JsonNode activated = post("/api/verify",
+                "{\"app_key\":\"" + appKey + "\",\"card_code\":\"" + code
+                        + "\",\"device_hash\":\"unbind-device\"}", jsonHeaders());
+        String encrypted = activated.path("encrypted_data").asText();
+        assertFalse(encrypted.isEmpty(), "activation response should be encrypted: " + activated);
+        JsonNode payload = mapper.readTree(AesUtil.decrypt(encrypted, appKey));
+        assertEquals(200, payload.path("code").asInt(), payload.toString());
+
+        JsonNode anonymous = post("/api/verify",
+                "{\"action\":\"unbind\",\"card_code\":\"" + code + "\"}", jsonHeaders());
+        assertEquals(403, anonymous.path("code").asInt(), anonymous.toString());
+
+        JsonNode wrongDevice = post("/api/verify",
+                "{\"action\":\"unbind\",\"app_key\":\"" + appKey + "\",\"card_code\":\"" + code
+                        + "\",\"device_hash\":\"other-device\"}", jsonHeaders());
+        assertEquals(400, wrongDevice.path("code").asInt(), wrongDevice.toString());
+
+        JsonNode ok = post("/api/verify",
+                "{\"action\":\"unbind\",\"app_key\":\"" + appKey + "\",\"card_code\":\"" + code
+                        + "\",\"device_hash\":\"unbind-device\"}", jsonHeaders());
+        assertEquals(200, ok.path("code").asInt(), ok.toString());
+        assertTrue(ok.path("msg").asText().contains("解绑成功"), ok.toString());
     }
 
     /**

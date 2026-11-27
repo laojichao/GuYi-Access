@@ -13,8 +13,8 @@ const loading = ref(false)
 
 async function handleInstall() {
   error.value = ''
-  if (!form.value.password || form.value.password.length < 6) {
-    error.value = '管理员密钥至少 6 位'
+  if (!form.value.password || form.value.password.length < 12) {
+    error.value = '管理员密钥至少 12 位'
     return
   }
   if (form.value.password !== form.value.confirm) {
@@ -24,7 +24,7 @@ async function handleInstall() {
   loading.value = true
   try {
     const payload = { admin_password: form.value.password }
-    // Only sent when the deployment configured INSTALL_TOKEN; the backend ignores it otherwise
+    // Compose/public deployments require INSTALL_TOKEN; a direct local install may leave it empty
     if (form.value.installToken) payload.install_token = form.value.installToken
     const res = await adminApi.install(payload)
     if (res.data.code !== 200) {
@@ -58,7 +58,7 @@ async function handleInstall() {
           <form @submit.prevent="handleInstall">
             <div class="install-field">
               <input type="password" v-model="form.password" class="install-input" placeholder=" " autocomplete="new-password" required />
-              <span class="install-label">管理员密钥（至少 6 位）</span>
+              <span class="install-label">管理员密钥（至少 12 位）</span>
             </div>
             <div class="install-field">
               <input type="password" v-model="form.confirm" class="install-input" placeholder=" " autocomplete="new-password" required />
@@ -66,7 +66,7 @@ async function handleInstall() {
             </div>
             <div class="install-field">
               <input type="text" v-model="form.installToken" class="install-input" placeholder=" " autocomplete="off" />
-              <span class="install-label">安装令牌（仅后端设置了 INSTALL_TOKEN 时必填）</span>
+              <span class="install-label">安装令牌（compose/公网部署必填，本机安装可留空）</span>
             </div>
             <button class="install-btn" type="submit" :disabled="loading">
               {{ loading ? '安装中...' : '完成安装' }}

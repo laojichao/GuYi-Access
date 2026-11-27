@@ -31,10 +31,10 @@ docker-compose.yml  MySQL + 后端 + 前端（Nginx）一键编排
 | `DB_USERNAME` | **是** | — | 数据库账号 |
 | `DB_PASSWORD` | **是** | — | 数据库口令 |
 | `JWT_SECRET` | **是** | — | **≥ 32 字节（256 位）**，否则应用拒绝启动；`openssl rand -hex 32` |
-| `API_TOKEN` | **是** | — | 客户端管理动作（generate/ban/unban/del_card/kick）对接令牌 |
-| `INSTALL_TOKEN` | 否 | 空 | 设置后，安装接口必须携带 `install_token`；公网部署强烈建议设置 |
+| `API_TOKEN` | **是** | — | 客户端管理动作（generate/ban/unban/del_card/kick）对接令牌，**至少 16 字符**，否则拒绝启动 |
+| `INSTALL_TOKEN` | **是（compose）** | 空 | 安装接口必须携带 `install_token`；未设置时只允许本机安装，公网/容器部署必须设置 |
 | `CORS_ORIGINS` | 否 | `http://localhost:5173` | 允许的前端来源，逗号分隔 |
-| `TRUST_PROXY` | 否 | `false` | 置于 Nginx 等反向代理之后时设为 `true`（限流与拉黑按 `X-Forwarded-For` 末段取真实 IP） |
+| `TRUST_PROXY` | 否 | `false` | 仅在后端不直接暴露、且请求确实经过可信 Nginx 时设为 `true`（限流与拉黑按 `X-Forwarded-For` 末段取真实 IP） |
 | `APP_TIMEZONE` | 否 | `Asia/Shanghai` | 进程默认时区。卡密到期用 JVM 时间、设备清理/看板用数据库时间，两者必须同区，否则容器跑 UTC 时会出现「一张卡在一个查询里有效、在另一个查询里已过期」 |
 
 可选调优（`application.yml` 中已有默认值）：`app.rate-limit.max-requests`（60/分钟）、
@@ -55,6 +55,7 @@ docker compose logs -f backend
 - 访问 `http://<host>/`，首次进入按提示完成安装（见第 5 节）。
 - MySQL 数据持久化在命名卷 `mysql_data`。
 - 前端容器内的 Nginx 会把 `/api/` 反代到后端，并把 SPA 路由回退到 `index.html`。
+- 后端 8080 只绑定 `127.0.0.1`，外部只能经 Nginx 访问；不要把该端口改成 `0.0.0.0`，否则可直连伪造 `X-Forwarded-For` 绕过限流。
 
 ## 4. 方式二：手工部署
 
@@ -78,11 +79,13 @@ export DB_USERNAME=guyi
 export DB_PASSWORD='<db-password>'
 export JWT_SECRET="$(openssl rand -hex 32)"
 export API_TOKEN="$(openssl rand -hex 24)"
-export INSTALL_TOKEN="$(openssl rand -hex 16)"   # 可选但推荐
+export INSTALL_TOKEN="$(openssl rand -hex 16)"   # compose/公网部署必填
 export CORS_ORIGINS='https://admin.example.com'
 export TRUST_PROXY=true
 
-java -jar guyi-backend/target/guyi-access-2.0.0.jar
+# Nginx 与本机同机时绑定回环，避免外部直连 8080 伪造 X-Forwarded-For；
+# 跨机部署请用防火墙只放行 Nginx 所在 IP。
+java -jar guyi-backend/target/guyi-access-2.0.0.jar --server.address=127.0.0.1
 ```
 
 健康检查：`curl -s http://127.0.0.1:8080/api/health`
@@ -140,7 +143,7 @@ java -jar target/guyi-access-2.0.0.jar
 ```bash
 curl -s -X POST http://127.0.0.1:8080/api/admin/install \
   -H 'Content-Type: application/json' \
-  -d '{"admin_password":"<至少6位>","install_token":"<若设置了 INSTALL_TOKEN>"}'
+  -d '{"admin_password":"<至少12位>","install_token":"<compose/公网部署必填>"}'
 # → {"code":200,"msg":"安装成功","data":{"token":"<JWT>"}}
 ```
 
@@ -177,4 +180,4 @@ curl -s -X POST http://127.0.0.1:8080/api/admin/install \
 2. 按第 4 节部署 Java 版并完成安装。
 3. 在「全局配置 → 系统迁移」中导入 JSON；导入后核对应用、卡密数量与到期时间。
 4. 客户端对接：加密响应格式为 `base64(iv ‖ tag ‖ ciphertext)`，与旧 PHP 客户端一致；
-   但 `ban_machine` 现在需要携带 `app_key` 且设备需归属该应用（见 [upgrade-notes.md](upgrade-notes.md) 第 1 节）。
+   但 `ban_machine` 现在需要携带 `app_key`、`card_code`，且设备必须与该卡当前绑定一致；该动作只拉黑设备，不会自动封禁 IP（见 [upgrade-notes.md](upgrade-notes.md) 第 1 节）。

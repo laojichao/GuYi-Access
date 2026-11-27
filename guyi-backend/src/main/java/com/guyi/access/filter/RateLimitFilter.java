@@ -53,17 +53,30 @@ public class RateLimitFilter implements Filter {
 
         HttpServletRequest httpReq = (HttpServletRequest) request;
         HttpServletResponse httpRes = (HttpServletResponse) response;
+        // Normalize matrix parameters and trailing slashes: Spring MVC maps "/api/verify;x" to
+        // "/api/verify", but the raw request URI would not equal the literal below and the limiter
+        // would be skipped.
         String path = httpReq.getRequestURI();
+        int semicolon = path.indexOf(';');
+        if (semicolon >= 0) {
+            path = path.substring(0, semicolon);
+        }
+        if (path.length() > 1 && path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
 
         boolean isLogin = "/api/auth/login".equals(path);
         boolean isVerify = "/api/verify".equals(path);
         // The install endpoint stays open until the first administrator exists, so it gets the
         // strict limit as well - it was previously unlimited.
         boolean isInstall = "/api/admin/install".equals(path);
-        if (isLogin || isVerify || isInstall) {
+        // Changing the password verifies the old password with BCrypt; without a limit a stolen
+        // token could brute-force it to persist access.
+        boolean isPasswordChange = "/api/admin/password".equals(path);
+        if (isLogin || isVerify || isInstall || isPasswordChange) {
             String clientIp = getClientIp(httpReq);
             String currentMinute = MINUTE_FMT.format(LocalDateTime.now());
-            int limit = (isLogin || isInstall) ? loginMaxRequests : maxRequests;
+            int limit = (isLogin || isInstall || isPasswordChange) ? loginMaxRequests : maxRequests;
 
             // Bounded memory: a flood of distinct source addresses must not grow the map forever.
             // Dropping everything is safe - it only resets counters, so nobody is let past the limit.

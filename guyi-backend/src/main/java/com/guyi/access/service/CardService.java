@@ -342,14 +342,23 @@ public class CardService {
     // ========== Unbind via API (deducts 12 hours) ==========
 
     @Transactional
-    public boolean unbindCardByApi(String cardCode) {
-        Card card = cardRepository.findByCardCode(cardCode).orElse(null);
+    public boolean unbindCardByApi(String cardCode, Integer appId, String deviceHash) {
+        if (appId == null || deviceHash == null || deviceHash.isEmpty()) {
+            return false;
+        }
+        // Lock the card row so two concurrent unbind calls cannot each deduct 12 hours.
+        Card card = cardRepository.findByCardCodeAndAppIdForUpdate(cardCode, appId).orElse(null);
         if (card == null || card.getStatus() != 1) return false;
+        if (card.getExpireTime() == null || !card.getExpireTime().isAfter(LocalDateTime.now())) {
+            return false;
+        }
+        // The caller must prove it owns the current binding, not merely know the card code.
+        if (card.getDeviceHash() == null || !card.getDeviceHash().equals(deviceHash)) {
+            return false;
+        }
 
         card.setDeviceHash(null);
-        if (card.getExpireTime() != null) {
-            card.setExpireTime(card.getExpireTime().minusHours(12));
-        }
+        card.setExpireTime(card.getExpireTime().minusHours(12));
         cardRepository.save(card);
         activeDeviceRepository.deleteByCardCode(cardCode);
         return true;
@@ -371,25 +380,19 @@ public class CardService {
     }
 
     /**
-     * True when {@code deviceHash} provably belongs to the caller of this app: it has a live session
-     * there, or the supplied card is currently bound to it. Used to stop anonymous callers from
-     * blacklisting arbitrary device hashes through the ban_machine action.
+     * True only when the supplied card belongs to this app and is currently bound to deviceHash.
+     * Requiring the card (instead of accepting any live session for the device) stops a client with
+     * a valid app_key from blacklisting another user's device merely by knowing its hash.
      */
     @Transactional(readOnly = true)
     public boolean isDeviceOwnedByApp(String deviceHash, Integer appId, String cardCode) {
-        if (deviceHash == null || deviceHash.isEmpty() || appId == null) {
+        if (deviceHash == null || deviceHash.isEmpty() || appId == null
+                || cardCode == null || cardCode.isEmpty()) {
             return false;
         }
-        if (activeDeviceRepository
-                .findByDeviceHashAndStatusAndExpireTimeAfterAndAppId(deviceHash, 1, LocalDateTime.now(), appId)
-                .isPresent()) {
-            return true;
-        }
-        if (cardCode != null && !cardCode.isEmpty()) {
-            Card card = cardRepository.findByCardCodeAndAppId(cardCode, appId).orElse(null);
-            return card != null && deviceHash.equals(card.getDeviceHash());
-        }
-        return false;
+        Card card = cardRepository.findByCardCodeAndAppId(cardCode, appId).orElse(null);
+        return card != null && card.getStatus() != null && card.getStatus() == 1
+                && deviceHash.equals(card.getDeviceHash());
     }
 
     // ========== Search & Pagination ==========

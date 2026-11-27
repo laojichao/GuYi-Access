@@ -15,9 +15,11 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.util.*;
 
 @RestController
@@ -67,11 +69,20 @@ public class AdminController {
     private String installToken;
 
     @PostMapping("/install")
-    public ResponseEntity<?> install(@RequestBody InstallRequest request) {
+    public ResponseEntity<?> install(@RequestBody InstallRequest request, HttpServletRequest httpRequest) {
         if (authService.isInstalled()) {
             return ResponseEntity.ok(ApiResponse.error(400, "系统已安装"));
         }
-        if (installToken != null && !installToken.isEmpty()) {
+        if (installToken == null || installToken.isBlank()) {
+            // Without a configured token, only a local operator may claim a fresh instance. A
+            // reverse proxy (Nginx/container network) is not loopback, so public deployments must
+            // set INSTALL_TOKEN instead of relying on "first caller wins".
+            if (!isLoopbackRequest(httpRequest)) {
+                log.warn("Install rejected: INSTALL_TOKEN not configured and remote={}", httpRequest.getRemoteAddr());
+                return ResponseEntity.ok(ApiResponse.error(403,
+                        "未配置安装令牌(INSTALL_TOKEN)：仅允许本机安装，或请先设置 INSTALL_TOKEN"));
+            }
+        } else {
             String provided = request.getInstallToken();
             if (provided == null || !java.security.MessageDigest.isEqual(
                     installToken.getBytes(java.nio.charset.StandardCharsets.UTF_8),
@@ -80,8 +91,10 @@ public class AdminController {
                 return ResponseEntity.ok(ApiResponse.error(403, "安装令牌(install_token)错误或未提供"));
             }
         }
-        if (request.getAdminPassword() == null || request.getAdminPassword().length() < 6) {
-            return ResponseEntity.ok(ApiResponse.error(400, "管理员密码长度不能少于6位"));
+        if (request.getAdminPassword() == null
+                || request.getAdminPassword().length() < 12
+                || request.getAdminPassword().length() > 128) {
+            return ResponseEntity.ok(ApiResponse.error(400, "管理员密码长度必须在 12-128 位之间"));
         }
         try {
             authService.initAdmin(defaultAdminUsername, request.getAdminPassword());
@@ -403,6 +416,7 @@ public class AdminController {
         }
         List<Card> cards = cardService.getCardsByIds(ids);
         response.setContentType("text/plain");
+        response.setHeader("Cache-Control", "no-store");
         response.setHeader("Content-Disposition", "attachment; filename=cards_export_" +
                 new java.text.SimpleDateFormat("yyyyMMddHHmmss").format(new Date()) + ".txt");
         StringBuilder sb = new StringBuilder();
@@ -500,8 +514,8 @@ public class AdminController {
         if (newPwd == null || newPwd.isEmpty()) {
             return ResponseEntity.ok(ApiResponse.error(400, "密码不能为空"));
         }
-        if (newPwd.length() < 6) {
-            return ResponseEntity.ok(ApiResponse.error(400, "密码长度不能少于6位"));
+        if (newPwd.length() < 12) {
+            return ResponseEntity.ok(ApiResponse.error(400, "密码长度不能少于12位"));
         }
         if (newPwd.length() > 128) {
             return ResponseEntity.ok(ApiResponse.error(400, "密码长度不能超过128位"));
@@ -522,6 +536,7 @@ public class AdminController {
                              HttpServletResponse response) throws IOException {
         Map<String, Object> data = systemService.exportAllData(includeCredentials);
         response.setContentType("application/json;charset=UTF-8");
+        response.setHeader("Cache-Control", "no-store");
         response.setHeader("Content-Disposition", "attachment; filename=System_Migrate_" +
                 new java.text.SimpleDateFormat("yyyyMMddHHmmss").format(new Date()) + ".json");
         objectMapper.writeValue(response.getOutputStream(), data);
@@ -567,6 +582,26 @@ public class AdminController {
 
     private static String toStr(Object obj) {
         return obj == null ? null : obj.toString();
+    }
+
+    /**
+     * True only for a direct loopback caller with no proxy headers. A same-host Nginx also connects
+     * from 127.0.0.1, so its X-Forwarded-For/X-Real-IP headers must force the token path; otherwise
+     * a remote client proxied by Nginx would look local.
+     */
+    private static boolean isLoopbackRequest(HttpServletRequest request) {
+        try {
+            boolean proxied = request.getHeader("X-Forwarded-For") != null
+                    || request.getHeader("X-Real-IP") != null
+                    || request.getHeader("Forwarded") != null;
+            if (proxied) {
+                return false;
+            }
+            String remote = request.getRemoteAddr();
+            return remote != null && InetAddress.getByName(remote).isLoopbackAddress();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Business rule violations keep their message; everything else is logged and masked. */

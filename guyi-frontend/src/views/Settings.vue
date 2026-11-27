@@ -29,6 +29,9 @@ async function updatePassword() {
   if (!passwordForm.value.old_password) {
     alert('请输入原密码'); return
   }
+  if (!passwordForm.value.new_password || passwordForm.value.new_password.length < 12) {
+    alert('新密码至少 12 位'); return
+  }
   if (passwordForm.value.new_password !== passwordForm.value.confirm_password) {
     alert('两次输入的密码不一致'); return
   }
