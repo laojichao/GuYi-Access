@@ -141,6 +141,10 @@ public class SecurityConfig {
                     boolean authenticated = authentication != null && authentication.isAuthenticated() && !anonymous;
                     return new AuthorizationDecision(authenticated);
                 }
+            } catch (org.springframework.web.HttpRequestMethodNotSupportedException e) {
+                // The path exists but this HTTP method does not: let the DispatcherServlet answer
+                // 405 instead of turning it into a security 403.
+                return new AuthorizationDecision(true);
             } catch (Exception e) {
                 // A mapping failure must not silently grant access: fall through to the denial
                 // below, which is the safe direction for an endpoint we could not classify.
