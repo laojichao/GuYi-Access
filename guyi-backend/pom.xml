@@ -48,6 +48,14 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Hibernate 6's built-in MySQLDialect targets MySQL 8.0+; the community MySQL57Dialect
+             keeps generated SQL/DDL compatible with MySQL 5.7 (verified against 5.7.44). -->
+        <dependency>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-community-dialects</artifactId>
+            <version>${hibernate.version}</version>
+        </dependency>
+
         <!-- JWT -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

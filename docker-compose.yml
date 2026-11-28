@@ -8,7 +8,7 @@
 # review it against your own deployment before relying on it.
 services:
   mysql:
-    image: mysql:8.0
+    image: mysql:5.7
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}

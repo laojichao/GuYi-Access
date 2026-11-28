@@ -59,7 +59,7 @@ GuYi Access 都为您准备了极其详尽的、开箱即用的对接源码。
 
 ## 🛠️ 部署与安装
 
-技术栈：`guyi-backend`（Spring Boot 3.2.5 + Java 17 + MySQL 8）+ `guyi-frontend`（Vue 3 + Vite）。
+技术栈：`guyi-backend`（Spring Boot 3.2.5 + Java 17 + MySQL 5.7+）+ `guyi-frontend`（Vue 3 + Vite）。
 
 ### 方式一：Docker Compose（推荐）
 

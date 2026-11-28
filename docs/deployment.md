@@ -21,7 +21,7 @@ docker-compose.yml  MySQL + 后端 + 前端（Nginx）一键编排
 | JDK | 17+ | 后端编译与运行 |
 | Maven | 3.9+ | 建议用项目自带/系统 mvn，**不要用其他大版本的 gradle/mvn** |
 | Node.js | 20+ | 仅构建前端需要 |
-| MySQL | 8.0 | 需支持 utf8mb4 |
+| MySQL | 5.7+（已在 5.7.44 验证） | 需支持 utf8mb4 |
 
 ## 2. 环境变量（后端）
 

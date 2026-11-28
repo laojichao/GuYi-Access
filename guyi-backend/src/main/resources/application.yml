@@ -18,7 +18,9 @@ spring:
     show-sql: false
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
+        # Hibernate 6.4's built-in MySQLDialect requires MySQL 8.0+ and logs HHH000511 on 5.7.
+        # The community dialect keeps generated SQL/DDL compatible with MySQL 5.7.
+        dialect: com.guyi.access.config.MySQL57LegacyDialect
         format_sql: true
     open-in-view: false
   servlet:
