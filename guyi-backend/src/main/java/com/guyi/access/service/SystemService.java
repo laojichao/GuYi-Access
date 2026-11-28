@@ -109,14 +109,16 @@ public class SystemService {
         // which used to leave cards/variables/devices pointing at non-existent app ids.
         Map<Integer, Integer> appIdMap = new HashMap<>();
 
-        // Clear all tables
-        usageLogRepository.deleteAll();
-        activeDeviceRepository.deleteAll();
-        cardRepository.deleteAll();
-        appVariableRepository.deleteAll();
-        applicationRepository.deleteAll();
-        blacklistRepository.deleteAll();
-        systemSettingRepository.deleteAll();
+        // Clear all tables. deleteAllInBatch() issues the DELETEs immediately; deleteAll() only
+        // schedules them behind the inserts in Hibernate's action queue, so re-importing an export
+        // that still contained the same app_key failed with a duplicate-key constraint.
+        usageLogRepository.deleteAllInBatch();
+        activeDeviceRepository.deleteAllInBatch();
+        cardRepository.deleteAllInBatch();
+        appVariableRepository.deleteAllInBatch();
+        applicationRepository.deleteAllInBatch();
+        blacklistRepository.deleteAllInBatch();
+        systemSettingRepository.deleteAllInBatch();
 
         // Import applications
         if (data.containsKey("applications")) {
