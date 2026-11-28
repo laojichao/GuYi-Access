@@ -118,8 +118,10 @@
             Deployment Option A: bake the built Vue app into the jar so one artifact serves both the
             UI and the API. Build the frontend first, then:
                 cd guyi-frontend && npm install && npm run build
-                cd ../guyi-backend && mvn -Pwith-frontend -DskipTests package
+                cd ../guyi-backend && mvn clean -Pwith-frontend -DskipTests package
             The frontend dist/ directory must exist before activating this profile.
+            Use clean: target/classes/static is not emptied automatically, so a plain
+            package would keep stale frontend chunks from earlier builds in the jar.
         -->
         <profile>
             <id>with-frontend</id>

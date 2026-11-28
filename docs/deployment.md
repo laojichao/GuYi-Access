@@ -62,8 +62,8 @@ docker compose logs -f backend
 ### 4.1 构建
 
 ```bash
-# 后端：产出可执行 JAR
-cd guyi-backend && mvn -DskipTests package
+# 后端：产出可执行 JAR（clean 避免旧的 target/classes/static 残留）
+cd guyi-backend && mvn clean -DskipTests package
 #   → target/guyi-access-2.0.0.jar
 
 # 前端：产出静态文件
@@ -125,11 +125,12 @@ server {
 
 ```bash
 cd guyi-frontend && npm install && npm run build      # 必须先构建出 dist/
-cd ../guyi-backend && mvn -Pwith-frontend -DskipTests package
+cd ../guyi-backend && mvn clean -Pwith-frontend -DskipTests package
 java -jar target/guyi-access-2.0.0.jar
 ```
 
 - `with-frontend` profile 会把 `guyi-frontend/dist/` 复制进 JAR 的 `static/` 目录；
+- 打包时务必带 `clean`：`target/classes/static` 不会自动清空，直接 `package` 会把上一次构建的前端 chunk 一并打进 JAR；
 - 后端已内置 **SPA 回退**（`WebMvcConfig`）：形如 `/cards` 的深链会返回 `index.html`，缺失的静态资源仍返回 404；
 - `/api/**` 由控制器优先匹配，不会被静态资源规则遮蔽；
 - 未使用该 profile 时行为不变（JAR 内无 `static/`，未知路径仍为 404）。
