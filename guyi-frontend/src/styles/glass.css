@@ -123,3 +123,111 @@ select.field-s { background: rgba(0, 0, 0, 0.15); border: 0.5px solid var(--liqu
     .main-content { margin-left: 0; padding: 8px; padding-top: 62px; padding-bottom: 72px; }
     .pg-title { font-size: 24px; }
 }
+
+/* ================= Day / night themes ================= */
+body { transition: background-color 0.35s var(--apple), color 0.35s var(--apple); }
+
+[data-theme="light"] {
+    --liquid-tint: rgba(255, 255, 255, 0.62);
+    --liquid-tint-hover: rgba(255, 255, 255, 0.82);
+    --liquid-tint-active: rgba(255, 255, 255, 0.95);
+    --liquid-border: rgba(15, 23, 42, 0.08);
+    --liquid-border-hover: rgba(15, 23, 42, 0.15);
+    --liquid-shadow: 0 0.5px 0 rgba(255,255,255,0.9) inset, 0 -0.5px 0 rgba(15,23,42,0.04) inset, 0 8px 40px -8px rgba(15,23,42,0.12);
+    --liquid-shadow-hover: 0 0.5px 0 rgba(255,255,255,0.95) inset, 0 -0.5px 0 rgba(15,23,42,0.04) inset, 0 16px 56px -12px rgba(15,23,42,0.2);
+    --liquid-shadow-sunken: 0 -0.5px 0 rgba(255,255,255,0.6) inset, 0 2px 8px rgba(15,23,42,0.06) inset;
+    --text-1: rgba(15, 23, 42, 0.92);
+    --text-2: rgba(15, 23, 42, 0.64);
+    --text-3: rgba(15, 23, 42, 0.46);
+    --text-4: rgba(15, 23, 42, 0.3);
+    --sys-pink: #e11d48; --sys-blue: #0b63ce; --sys-green: #15803d;
+    --sys-orange: #b45309; --sys-purple: #7e22ce; --sys-red: #dc2626;
+    --sys-yellow: #a16207; --sys-teal: #0e7490;
+    color-scheme: light;
+}
+
+[data-theme="light"] body {
+    background:
+        radial-gradient(1200px 600px at 12% -10%, rgba(255, 55, 95, 0.10), transparent 60%),
+        radial-gradient(1000px 520px at 92% 0%, rgba(10, 132, 255, 0.10), transparent 55%),
+        #eef2f8;
+    background-attachment: fixed;
+}
+
+[data-theme="light"] .sidebar { background: rgba(255, 255, 255, 0.66); border-color: rgba(15,23,42,0.08); }
+[data-theme="light"] .nav-link:hover { background: rgba(15,23,42,0.04); }
+[data-theme="light"] .nav-link.on { background: rgba(15,23,42,0.06); color: #0f172a; border-color: rgba(15,23,42,0.08); }
+[data-theme="light"] .m-bottom-nav { background: rgba(255,255,255,0.72); border-top-color: rgba(15,23,42,0.08); }
+[data-theme="light"] .glass-sunken { background: rgba(15,23,42,0.04); border-color: rgba(15,23,42,0.06); }
+[data-theme="light"] .field,
+[data-theme="light"] select.field-s { background: rgba(255,255,255,0.75); color: var(--text-1); }
+[data-theme="light"] .field:focus { background: #fff; }
+[data-theme="light"] .pg-title { background: linear-gradient(140deg, #0f172a 20%, rgba(15,23,42,0.5) 80%); }
+[data-theme="light"] .pill-free { background: rgba(15,23,42,0.04); }
+[data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(15,23,42,0.15); }
+
+/* Keep accent labels readable on light surfaces. */
+[data-theme="light"] .btn-sys-pink { color: var(--sys-pink); }
+[data-theme="light"] .btn-sys-blue { color: var(--sys-blue); }
+[data-theme="light"] .btn-sys-green { color: var(--sys-green); }
+[data-theme="light"] .btn-sys-red { color: var(--sys-red); }
+[data-theme="light"] .btn-sys-orange { color: var(--sys-orange); }
+[data-theme="light"] .btn-sys-yellow { color: var(--sys-yellow); }
+[data-theme="light"] .btn-sys-teal { color: var(--sys-teal); }
+[data-theme="light"] .btn-sys-purple { color: var(--sys-purple); }
+[data-theme="light"] .pill-on { color: var(--sys-green); }
+[data-theme="light"] .pill-banned { color: var(--sys-red); }
+[data-theme="light"] .pill-big { color: var(--sys-purple); }
+[data-theme="light"] .pill-admin { color: var(--sys-orange); }
+[data-theme="light"] .pill-vip { color: var(--sys-yellow); }
+
+/* The views still carry inline dark-only values; remap the common ones so the light theme
+   does not leave white text or nearly invisible surfaces on a light page. */
+/* Browsers serialize inline styles with spaces (color: rgba(255, 255, 255, ...)), so match both forms. */
+[data-theme="light"] [style*="color: rgba(255, 255, 255"],
+[data-theme="light"] [style*="color:rgba(255,255,255"] { color: var(--text-1) !important; }
+[data-theme="light"] [style*="color: rgba(255, 255, 255, 0.2)"],
+[data-theme="light"] [style*="color:rgba(255,255,255,0.2)"] { color: var(--text-4) !important; }
+[data-theme="light"] [style*="color: white"],
+[data-theme="light"] [style*="color:white"],
+[data-theme="light"] [style*="color: #fff"],
+[data-theme="light"] [style*="color:#fff"] { color: var(--text-1) !important; }
+[data-theme="light"] [style*="background: rgba(255, 255, 255"],
+[data-theme="light"] [style*="background:rgba(255,255,255"] { background: rgba(15,23,42,0.045) !important; }
+[data-theme="light"] [style*="background: rgba(0, 0, 0, 0.12)"],
+[data-theme="light"] [style*="background:rgba(0,0,0,0.12)"] { background: rgba(15,23,42,0.04) !important; }
+[data-theme="light"] [style*="background: rgba(12, 12, 18, 0.4)"],
+[data-theme="light"] [style*="background:rgba(12,12,18,0.4)"] { background: rgba(255,255,255,0.94) !important; }
+[data-theme="light"] [style*="border-bottom: 0.5px solid rgba(255, 255, 255"],
+[data-theme="light"] [style*="border-bottom:0.5px solid rgba(255,255,255"],
+[data-theme="light"] [style*="border-top: 0.5px solid rgba(255, 255, 255"],
+[data-theme="light"] [style*="border-top:0.5px solid rgba(255,255,255"],
+[data-theme="light"] [style*="border: 0.5px solid rgba(255, 255, 255"],
+[data-theme="light"] [style*="border:0.5px solid rgba(255,255,255"],
+[data-theme="light"] [style*="border-top: 1px solid rgba(255, 255, 255"],
+[data-theme="light"] [style*="border-top:1px solid rgba(255,255,255"] { border-color: rgba(15,23,42,0.08) !important; }
+
+/* Auth screens use a photo/dark card; give them a light glass variant too. */
+[data-theme="light"] .login-bg::after,
+[data-theme="light"] .install-bg::after { background: rgba(248,250,252,0.62) !important; }
+[data-theme="light"] .login-card,
+[data-theme="light"] .install-card { background: rgba(255,255,255,0.84) !important; border-color: rgba(15,23,42,0.1) !important; box-shadow: 0 18px 60px rgba(15,23,42,0.14) !important; }
+[data-theme="light"] .login-title,
+[data-theme="light"] .install-title { color: #0f172a !important; }
+[data-theme="light"] .login-sub,
+[data-theme="light"] .install-sub,
+[data-theme="light"] .login-foot,
+[data-theme="light"] .install-foot { color: #475569 !important; }
+[data-theme="light"] .login-input,
+[data-theme="light"] .install-input { background: rgba(255,255,255,0.92) !important; color: #0f172a !important; border-color: rgba(15,23,42,0.14) !important; }
+[data-theme="light"] .login-label,
+[data-theme="light"] .install-label { color: #475569 !important; }
+[data-theme="light"] .login-input:focus + .login-label,
+[data-theme="light"] .login-input:not(:placeholder-shown) + .login-label,
+[data-theme="light"] .install-input:focus + .install-label,
+[data-theme="light"] .install-input:not(:placeholder-shown) + .install-label { background: #fff !important; color: #0f172a !important; border-color: rgba(15,23,42,0.12) !important; }
+[data-theme="light"] .login-eye svg { stroke: #64748b; }
+[data-theme="light"] .login-btn,
+[data-theme="light"] .install-btn { color: #111827 !important; }
+[data-theme="light"] .login-error,
+[data-theme="light"] .install-error { background: rgba(220,38,38,0.08) !important; border-color: rgba(220,38,38,0.2) !important; color: #b91c1c !important; }

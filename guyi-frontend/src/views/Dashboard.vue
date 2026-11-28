@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import { useTheme } from '../stores/theme'
 import { adminApi } from '../api/admin'
 import {
   Chart as ChartJS, ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend
@@ -11,6 +12,7 @@ import { Doughnut, Bar } from 'vue-chartjs'
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend)
 
 const authStore = useAuthStore()
+const { isDark } = useTheme()
 const dashboard = ref({ stats: { total: 0, unused: 0, used: 0, banned: 0, expired: 0, active: 0, apps: 0 }, chart_types: {}, app_stats: [] })
 const apps = ref([])
 const logs = ref([])
@@ -50,33 +52,35 @@ const appChartData = computed(() => {
   }
 })
 
-const tooltipStyle = {
-  backgroundColor: 'rgba(10,12,24,0.95)',
-  borderColor: 'rgba(255,255,255,0.15)',
+const tooltipStyle = computed(() => ({
+  backgroundColor: isDark.value ? 'rgba(10,12,24,0.95)' : 'rgba(255,255,255,0.97)',
+  borderColor: isDark.value ? 'rgba(255,255,255,0.15)' : 'rgba(15,23,42,0.12)',
+  titleColor: isDark.value ? '#ffffff' : '#0f172a',
+  bodyColor: isDark.value ? '#dbe4ff' : '#334155',
   borderWidth: 1,
   padding: 10
-}
+}))
 
-const doughnutOptions = {
+const doughnutOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
   cutout: '62%',
-  plugins: { legend: { display: false }, tooltip: tooltipStyle }
-}
+  plugins: { legend: { display: false }, tooltip: tooltipStyle.value }
+}))
 
-const barOptions = {
+const barOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
-  plugins: { legend: { display: false }, tooltip: tooltipStyle },
+  plugins: { legend: { display: false }, tooltip: tooltipStyle.value },
   scales: {
-    x: { ticks: { color: '#b9c3e6', font: { size: 10 } }, grid: { display: false } },
+    x: { ticks: { color: isDark.value ? '#b9c3e6' : '#475569', font: { size: 10 } }, grid: { display: false } },
     y: {
       beginAtZero: true,
-      ticks: { color: '#b9c3e6', font: { size: 10 }, precision: 0 },
-      grid: { color: 'rgba(255,255,255,0.06)' }
+      ticks: { color: isDark.value ? '#b9c3e6' : '#475569', font: { size: 10 }, precision: 0 },
+      grid: { color: isDark.value ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.08)' }
     }
   }
-}
+}))
 
 onMounted(async () => {
   try {
@@ -149,7 +153,7 @@ function getTypePercent(typeKey) {
         <h3 style="font-size:12px;font-weight:700;margin-bottom:16px;color:var(--text-3)"><i class="ph-fill ph-chart-donut" style="color:var(--sys-teal)"></i> 卡密类型分析</h3>
         <div v-if="hasTypeData" style="display:flex;align-items:center;gap:16px">
           <div style="width:132px;height:132px;flex-shrink:0">
-            <Doughnut :data="typeChartData" :options="doughnutOptions" />
+            <Doughnut :key="isDark ? 'doughnut-dark' : 'doughnut-light'" :data="typeChartData" :options="doughnutOptions" />
           </div>
           <div style="display:flex;flex-direction:column;gap:10px;flex:1;min-width:0">
             <div v-for="(count, key) in dashboard.chart_types" :key="key" style="display:flex;align-items:center;gap:8px">
@@ -164,7 +168,7 @@ function getTypePercent(typeKey) {
       <div class="glass" style="padding:20px">
         <h3 style="font-size:12px;font-weight:700;margin-bottom:16px;color:var(--text-3)"><i class="ph-fill ph-chart-bar" style="color:var(--sys-pink)"></i> 应用库存分布</h3>
         <div v-if="dashboard.app_stats?.length" style="height:190px">
-          <Bar :data="appChartData" :options="barOptions" />
+          <Bar :key="isDark ? 'bar-dark' : 'bar-light'" :data="appChartData" :options="barOptions" />
         </div>
         <div v-else style="text-align:center;color:var(--text-4);font-size:11px;padding:24px">暂无应用数据</div>
       </div>

@@ -2,8 +2,10 @@
 import { ref, onMounted } from 'vue'
 import { adminApi } from '../api/admin'
 import { useAuthStore } from '../stores/auth'
+import { useTheme } from '../stores/theme'
 
 const authStore = useAuthStore()
+const { theme, setTheme } = useTheme()
 
 const settings = ref({ bg_blur: '0', api_encrypt: '1' })
 const passwordForm = ref({ old_password: '', new_password: '', confirm_password: '' })
@@ -109,6 +111,13 @@ async function importData(event) {
             <div><div style="font-size:12px;font-weight:700;color:rgba(255,255,255,0.8)">API 通讯加密</div><div style="font-size:9px;color:var(--text-4)">AES-256-GCM 算法保护</div></div>
             <input type="checkbox" v-model="settings.api_encrypt" true-value="1" false-value="0" style="accent-color:var(--sys-pink);width:18px;height:18px" />
           </label>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:16px;border-radius:16px;background:rgba(255,255,255,0.02);border:0.5px solid rgba(255,255,255,0.05)">
+            <div><div style="font-size:12px;font-weight:700;color:rgba(255,255,255,0.8)">主题外观</div><div style="font-size:9px;color:var(--text-4)">白天 / 夜间模式</div></div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn" :class="theme === 'light' ? 'btn-sys-orange' : 'btn-liquid'" style="padding:6px 10px;font-size:10px" @click="setTheme('light')"><i class="ph-bold ph-sun"></i> 白天</button>
+              <button type="button" class="btn" :class="theme === 'dark' ? 'btn-sys-blue' : 'btn-liquid'" style="padding:6px 10px;font-size:10px" @click="setTheme('dark')"><i class="ph-bold ph-moon"></i> 夜间</button>
+            </div>
+          </div>
           <button class="btn btn-sys-blue" style="width:100%;padding:12px;justify-content:center" @click="saveSettings"><i class="ph-bold ph-floppy-disk"></i> 保存设置</button>
         </div>
       </div>

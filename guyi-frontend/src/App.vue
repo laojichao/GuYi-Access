@@ -2,11 +2,13 @@
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
+import { useTheme } from './stores/theme'
 import { healthApi } from './api'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const { isDark, toggleTheme } = useTheme()
 
 const isLoggedIn = computed(() => authStore.isLoggedIn)
 const currentPath = computed(() => route.path)
@@ -41,8 +43,10 @@ onMounted(async () => {
   }
 })
 
-function logout() {
-  authStore.logout()
+async function logout() {
+  // Clear the local session before navigating: the router guard sends /login back to /dashboard
+  // while a token is still present, so fire-and-forget logout left the user on a shell page.
+  await authStore.logout()
   router.push('/login')
 }
 </script>
@@ -73,6 +77,10 @@ function logout() {
 
       <div style="margin-top:auto;padding-top:24px">
         <div style="height:0.5px;margin:0 14px 12px;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.06),transparent)"></div>
+        <a @click.prevent="toggleTheme" class="nav-link" style="cursor:pointer" :title="isDark ? '切换到白天模式' : '切换到夜间模式'">
+          <i :class="'ph-bold ' + (isDark ? 'ph-sun' : 'ph-moon')"></i>
+          {{ isDark ? '白天模式' : '夜间模式' }}
+        </a>
         <a @click.prevent="logout" class="nav-link" style="color:rgba(255,69,58,0.45);cursor:pointer">
           <i class="ph-bold ph-sign-out"></i> 退出登录
         </a>
@@ -83,6 +91,17 @@ function logout() {
     <main class="main-content">
       <router-view />
     </main>
+
+    <!-- Quick theme switch: always available on auth screens, mobile-only once logged in -->
+    <button
+      class="theme-fab"
+      :class="{ 'theme-fab-authed': isLoggedIn }"
+      @click="toggleTheme"
+      :title="isDark ? '切换到白天模式' : '切换到夜间模式'"
+      :aria-label="isDark ? '切换到白天模式' : '切换到夜间模式'"
+    >
+      <i :class="'ph-bold ' + (isDark ? 'ph-sun' : 'ph-moon')"></i>
+    </button>
 
     <!-- Mobile bottom nav -->
     <nav v-if="isLoggedIn" class="m-bottom-nav" style="display:none">
@@ -101,6 +120,12 @@ function logout() {
 .m-nav-item span { font-size: 9px; font-weight: 700; }
 .m-nav-item.on { color: var(--text-1); }
 .m-nav-item.on i { color: var(--sys-pink); }
+.theme-fab { position: fixed; top: 16px; right: 16px; z-index: 90; width: 42px; height: 42px; border-radius: 50%; border: 0.5px solid var(--liquid-border); background: var(--liquid-tint); color: var(--text-1); backdrop-filter: blur(18px) saturate(140%); box-shadow: var(--liquid-shadow); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.35s var(--apple); }
+.theme-fab:hover { background: var(--liquid-tint-hover); border-color: var(--liquid-border-hover); }
+.theme-fab i { font-size: 18px; }
+@media (min-width: 769px) {
+  .theme-fab-authed { display: none; }
+}
 @media (max-width: 768px) {
   .m-bottom-nav { display: flex !important; }
 }

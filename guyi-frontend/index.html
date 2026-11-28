@@ -5,6 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#050508" />
+    <script>
+      // Apply the saved/system theme before the app CSS loads so the first paint is correct.
+      (function () {
+        var key = 'guyi_theme';
+        var saved = null;
+        try { saved = localStorage.getItem(key); } catch (e) {}
+        var theme = saved === 'light' || saved === 'dark'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#eef2f8' : '#050508');
+      })();
+    </script>
     <title>GuYi Access Pro</title>
     <!-- Without this the browser requests /favicon.ico, which this app does not ship (404 on every load) -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
