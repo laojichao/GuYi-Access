@@ -28,6 +28,10 @@ onMounted(async () => {
   } catch (e) {}
 })
 
+// Load the first page as soon as the page opens; previously the table stayed empty until the user
+// touched a filter or the sort header.
+onMounted(loadCards)
+
 /**
  * @param {boolean} [resetPage] set when the filter itself changed (app, type, status, keyword,
  *   page size). Keeping the current page across a filter change can ask for a page beyond the new
@@ -285,10 +289,10 @@ const totalPages = computed(() => Math.max(1, Math.ceil(total.value / limit.valu
               <td style="padding:14px;font-size:9.5px;font-family:'JetBrains Mono',monospace;color:var(--text-4)">{{ card.deviceHash ? card.deviceHash.substring(0, 10) + '...' : '-' }}</td>
               <td style="padding:14px;text-align:right">
                 <div style="display:flex;gap:4px;justify-content:flex-end">
-                  <button v-if="card.status === 1 && card.deviceHash" class="btn btn-sys-yellow" style="font-size:10px;padding:4px 8px" @click="action('unbind', card.id)"><i class="ph-bold ph-link-break"></i></button>
-                  <button v-if="card.status !== 2" class="btn btn-sys-orange" style="font-size:10px;padding:4px 8px" @click="action('ban', card.id)"><i class="ph-bold ph-prohibit"></i></button>
-                  <button v-else class="btn btn-sys-green" style="font-size:10px;padding:4px 8px" @click="action('unban', card.id)"><i class="ph-bold ph-check"></i></button>
-                  <button class="btn btn-sys-red" style="font-size:10px;padding:4px 8px" @click="action('delete', card.id)"><i class="ph-bold ph-trash"></i></button>
+                  <button v-if="card.status === 1 && card.deviceHash" class="btn btn-sys-yellow" style="font-size:10px;padding:4px 8px" title="解绑设备" aria-label="解绑设备" @click="action('unbind', card.id)"><i class="ph-bold ph-link-break"></i></button>
+                  <button v-if="card.status !== 2" class="btn btn-sys-orange" style="font-size:10px;padding:4px 8px" title="封禁卡密" aria-label="封禁卡密" @click="action('ban', card.id)"><i class="ph-bold ph-prohibit"></i></button>
+                  <button v-else class="btn btn-sys-green" style="font-size:10px;padding:4px 8px" title="解封卡密" aria-label="解封卡密" @click="action('unban', card.id)"><i class="ph-bold ph-check"></i></button>
+                  <button class="btn btn-sys-red" style="font-size:10px;padding:4px 8px" title="删除卡密" aria-label="删除卡密" @click="action('delete', card.id)"><i class="ph-bold ph-trash"></i></button>
                 </div>
               </td>
             </tr>
