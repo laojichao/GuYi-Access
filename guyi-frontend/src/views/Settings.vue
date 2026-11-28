@@ -9,6 +9,7 @@ const { theme, setTheme } = useTheme()
 
 const settings = ref({ bg_blur: '0', api_encrypt: '1' })
 const passwordForm = ref({ old_password: '', new_password: '', confirm_password: '' })
+const includeCredentials = ref(false)
 const loading = ref(true)
 
 onMounted(async () => {
@@ -54,12 +55,12 @@ async function exportData() {
   try {
     // Credentials are excluded unless the operator asks for them: the file would otherwise carry
     // the bcrypt hash of the admin password (and, in the PHP export, the admin_api_token).
-    const includeCredentials = includeCred.checked === true
-    if (includeCredentials
+    const include = includeCredentials.value === true
+    if (include
         && !confirm('导出文件将包含管理员口令哈希。任何拿到该文件的人都可离线爆破，确定继续？')) {
       return
     }
-    const res = await adminApi.exportSystem(includeCredentials)
+    const res = await adminApi.exportSystem(include)
     const url = URL.createObjectURL(res.data)
     const a = document.createElement('a')
     a.href = url
@@ -143,7 +144,7 @@ async function importData(event) {
             <p style="font-size:10px;color:var(--text-4);margin-bottom:12px">将全部数据打包为 JSON 备份文件。<span style="color:rgba(255,255,255,0.6)">默认不含管理员凭据</span>（导入后保留目标机现有账号）。</p>
             <button class="btn btn-sys-orange" style="width:100%;padding:10px;justify-content:center" @click="exportData"><i class="ph-bold ph-download-simple"></i> 导出完整数据包</button>
             <label style="display:flex;align-items:center;gap:6px;margin-top:10px;font-size:10px;color:var(--text-4);cursor:pointer">
-              <input id="incCred" type="checkbox" style="accent-color:var(--sys-orange)" />
+              <input id="incCred" v-model="includeCredentials" type="checkbox" style="accent-color:var(--sys-orange)" />
               包含管理员凭据（含口令哈希，请妥善保管）
             </label>
           </div>
